@@ -12,7 +12,7 @@ module.exports = function preview(app) {
     });
     return nodes.get(key);
   }
-  for(const id of ['mlbdata','newsdata']){
+  for(const id of ['mlbdata','newsdata','broadcasts']){
     select('#'+id).textContent=app.split('<script id="'+id+'" type="application/json">')[1].split('</script>')[0];
   }
   const date=Date.parse(JSON.parse(select('#newsdata').textContent).updated);
