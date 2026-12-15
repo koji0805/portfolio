@@ -1,0 +1,59 @@
+name: Portfolio and daily Ohtani news
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    # 22:07 UTC on the preceding day is 07:07 in Japan.
+    - cron: '7 22 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portfolio-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - name: Collect Japanese headlines
+        if: github.event_name != 'push'
+        run: python3 .github/scripts/update_news.py news.json
+      - name: Render the public site, app and preview
+        run: node .github/scripts/build_site.cjs
+      - name: Save the verified news snapshot for the next run
+        if: github.event_name != 'push'
+        run: |
+          if ! git diff --quiet -- news.json; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add -- news.json
+            git commit -m 'Update Ohtani news snapshot' -- news.json
+            git push origin HEAD:main
+          fi
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Publish
+        id: publish
+        uses: actions/deploy-pages@v4
