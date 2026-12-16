@@ -34,6 +34,17 @@ page=replacePart(page,'app-file',app=>{
 });
 page=replacePart(page,'app-screen',()=>screen);
 fs.mkdirSync('_site',{recursive:true});
+// Offline exports embed both icons. Pages serves the same PNGs at stable URLs.
+const iconTag=page.match(/<link rel="icon" id="site-icon" [^>]+>/)[0];
+const publicIcons=iconTag.replace(/(href|data-report)="data:image\/png;base64,([^"]+)"/g,(_,attr,base64)=>{
+  const name=attr==='href'?'favicon.png':'ohtani-17.png';
+  const png=Buffer.from(base64,'base64');
+  assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+  fs.writeFileSync('_site/'+name,png);
+  return attr+'="'+name+'"';
+});
+assert(publicIcons.includes('href="favicon.png"')&&publicIcons.includes('data-report="ohtani-17.png"'));
+page=page.replace(iconTag,publicIcons);
 fs.writeFileSync('_site/index.html',page);
 fs.copyFileSync('broadcasts.json','_site/broadcasts.json');
 fs.copyFileSync('news.json','_site/news.json');
